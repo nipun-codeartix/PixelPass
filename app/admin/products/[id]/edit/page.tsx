@@ -11,7 +11,7 @@ export default async function EditProductPage({ params }: { params: { id: string
 
   const id = Number(params.id);
   if (!Number.isFinite(id) || id <= 0) notFound();
-  const product = getProductById(id);
+  const product = await getProductById(id);
   if (!product) notFound();
 
   const action = updateProductAction.bind(null, product.id);

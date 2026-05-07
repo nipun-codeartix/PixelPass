@@ -4,10 +4,12 @@ import { listCategories, listProducts } from "@/lib/products";
 
 type SearchParams = { category?: string };
 
-export default function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
-  const categories = listCategories();
+export default async function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
   const active = searchParams.category;
-  const products = listProducts({ onlyPublished: true, category: active });
+  const [categories, products] = await Promise.all([
+    listCategories(),
+    listProducts({ onlyPublished: true, category: active }),
+  ]);
 
   return (
     <div className="container-wide py-16">

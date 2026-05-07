@@ -7,7 +7,7 @@ import { ExportCustomersButton } from "./export-button";
 export default async function AdminCustomersPage() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
-  const customers = listCustomers();
+  const customers = await listCustomers();
 
   return (
     <div className="space-y-8">

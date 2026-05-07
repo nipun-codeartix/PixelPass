@@ -1,6 +1,6 @@
 # Olemark — Digital Goods Marketplace
 
-A modern, premium **light-theme** digital products marketplace with a full storefront, customer data collection, and an admin dashboard. Built with Next.js 14, TypeScript, Tailwind CSS, and SQLite (via `better-sqlite3`).
+A modern, premium **light-theme** digital products marketplace with a full storefront, customer data collection, and an admin dashboard. Built with Next.js 14, TypeScript, Tailwind CSS, and Postgres (via `@neondatabase/serverless`, ready for Neon + Vercel).
 
 > Sells templates, fonts, presets, ebooks and design systems — but the schema is generic enough to drop in any digital category.
 
@@ -17,7 +17,7 @@ A modern, premium **light-theme** digital products marketplace with a full store
 - **Order success** page with mock download links per item and order reference
 
 ### Admin (`/admin`)
-- Cookie-based session auth (bcrypt-hashed passwords, 7-day sessions in SQLite)
+- Cookie-based session auth (bcrypt-hashed passwords, 7-day sessions in Postgres)
 - **Dashboard** with revenue, orders, customers and product counts plus a recent-orders feed
 - **Products CRUD** — create / edit / delete, draft & published statuses, featured toggle
 - **Orders** — every checkout with customer + total + reference
@@ -50,18 +50,17 @@ components/
   storefront/             # header, footer, product card
   admin/                  # sidebar, product form
 lib/
-  db.ts                   # SQLite bootstrap + schema (auto-migrates on import)
-  products.ts             # product queries
-  customers.ts            # customer queries
-  orders.ts               # order + order-item queries
+  db.ts                   # Neon Postgres pool + async query/transaction helpers + idempotent migrate()
+  products.ts             # product queries (async)
+  customers.ts            # customer queries (async, uses ON CONFLICT upsert)
+  orders.ts               # order + order-item queries (async, uses BEGIN/COMMIT transaction)
   cart.ts                 # cookie-backed cart helpers
-  auth.ts                 # session + bcrypt helpers
+  auth.ts                 # session + bcrypt helpers (async)
   format.ts               # price/date formatters
   types.ts                # shared types
 scripts/
-  seed.ts                 # seed admin user + sample products
-data/
-  app.db                  # SQLite database (gitignored)
+  migrate.ts              # creates all 6 tables idempotently (CREATE TABLE IF NOT EXISTS)
+  seed.ts                 # runs migrate(), then seeds admin user + sample products
 ```
 
 ---
@@ -71,24 +70,42 @@ data/
 ### Prerequisites
 - Node.js 18.18+ (tested on Node 22)
 - npm
+- A Postgres database. The app is wired for [Neon](https://neon.tech) (serverless Postgres with a generous free tier), but any Postgres 13+ instance works.
 
-### Install
+### 1. Install dependencies
 
 ```bash
 npm install
 ```
 
-### Seed (creates default admin + 8 sample products)
+### 2. Configure your database
+
+Create a `.env.local` from the template:
 
 ```bash
-npm run seed
+cp .env.example .env.local
 ```
+
+Then set `DATABASE_URL` to your Postgres connection string. For Neon, use the **pooled** connection (the one with `-pooler` in the hostname):
+
+```
+DATABASE_URL=postgresql://user:password@ep-xxxx-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
+```
+
+### 3. Migrate + seed (creates all tables, default admin and 8 sample products)
+
+```bash
+npm run migrate   # CREATE TABLE IF NOT EXISTS for all 6 tables
+npm run seed      # also runs migrate, then inserts admin + sample products (idempotent)
+```
+
+Both commands are safe to re-run.
 
 Default admin credentials:
 - **Email:** `admin@olemark.test`
 - **Password:** `olemark123`
 
-### Run the dev server
+### 4. Run the dev server
 
 ```bash
 npm run dev
@@ -123,7 +140,18 @@ npm run typecheck
 | `admin_users`  | `email` (unique), `password_hash`, `name`                                     |
 | `admin_sessions` | `token`, `admin_id`, `expires_at`                                           |
 
-The schema is created automatically when `lib/db.ts` is first imported — no separate migration step is required.
+All tables are created idempotently by `scripts/migrate.ts` (run via `npm run migrate`). `npm run seed` runs the migration first and then idempotently inserts the default admin and sample products.
+
+---
+
+## Deploy to Vercel + Neon
+
+1. **Create a Neon project** at [neon.tech](https://neon.tech) and copy the **pooled** connection string from Connection Details.
+2. **Push your repo to GitHub** (already done if you're cloning this).
+3. **Import the project on Vercel** (`Add New → Project → Import` your repo). Framework Preset is auto-detected as Next.js.
+4. **Set the `DATABASE_URL` env var** in Vercel for Production + Preview + Development. Use the same pooled Neon connection string.
+5. **Deploy.** First build takes ~2 min.
+6. **Run migrations against your Neon DB** the first time — either by running `npm run migrate` locally (with `DATABASE_URL` set in `.env.local`) or by hitting the deployed app once (the migration will need to be triggered manually via the Vercel CLI/console). The simplest approach is `npm run seed` locally before your first deploy, which both migrates and seeds.
 
 ---
 

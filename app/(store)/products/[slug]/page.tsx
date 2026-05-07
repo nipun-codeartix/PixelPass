@@ -6,11 +6,11 @@ import { formatPrice } from "@/lib/format";
 import { ProductCard } from "@/components/storefront/product-card";
 import { addToCartAction } from "../../../actions/cart-actions";
 
-export default function ProductDetail({ params }: { params: { slug: string } }) {
-  const product = getProductBySlug(params.slug);
+export default async function ProductDetail({ params }: { params: { slug: string } }) {
+  const product = await getProductBySlug(params.slug);
   if (!product || product.status !== "published") notFound();
 
-  const related = listProducts({ onlyPublished: true, category: product.category })
+  const related = (await listProducts({ onlyPublished: true, category: product.category }))
     .filter((p) => p.id !== product.id)
     .slice(0, 3);
 

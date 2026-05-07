@@ -37,7 +37,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   if (!parsed.success) {
     return { error: "Enter a valid email and password." };
   }
-  const admin = getAdminByEmail(parsed.data.email);
+  const admin = await getAdminByEmail(parsed.data.email);
   if (!admin) {
     return { error: "Invalid credentials." };
   }
@@ -45,7 +45,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   if (!ok) {
     return { error: "Invalid credentials." };
   }
-  const token = startSession(admin.id);
+  const token = await startSession(admin.id);
   await setSessionCookie(token);
   redirect("/admin");
 }
@@ -53,7 +53,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 export async function logoutAction(): Promise<void> {
   const store = cookies();
   const token = store.get(ADMIN_COOKIE)?.value;
-  if (token) endSession(token);
+  if (token) await endSession(token);
   await clearSessionCookie();
   redirect("/admin/login");
 }
@@ -119,14 +119,18 @@ function parseProductForm(formData: FormData): { ok: true; data: ProductInput } 
   };
 }
 
+function isUniqueViolation(msg: string): boolean {
+  return msg.includes("UNIQUE") || msg.includes("duplicate key");
+}
+
 export async function createProductAction(_prev: ProductFormState, formData: FormData): Promise<ProductFormState> {
   const parsed = parseProductForm(formData);
   if (!parsed.ok) return { errors: parsed.errors };
   try {
-    createProduct(parsed.data);
+    await createProduct(parsed.data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Could not create product";
-    return { message: msg.includes("UNIQUE") ? "Slug is already in use." : msg };
+    return { message: isUniqueViolation(msg) ? "Slug is already in use." : msg };
   }
   revalidatePath("/admin/products");
   revalidatePath("/products");
@@ -141,10 +145,10 @@ export async function updateProductAction(
   const parsed = parseProductForm(formData);
   if (!parsed.ok) return { errors: parsed.errors };
   try {
-    updateProduct(id, parsed.data);
+    await updateProduct(id, parsed.data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Could not update product";
-    return { message: msg.includes("UNIQUE") ? "Slug is already in use." : msg };
+    return { message: isUniqueViolation(msg) ? "Slug is already in use." : msg };
   }
   revalidatePath("/admin/products");
   revalidatePath(`/products/${parsed.data.slug}`);
@@ -155,7 +159,7 @@ export async function updateProductAction(
 export async function deleteProductAction(formData: FormData): Promise<void> {
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id) || id <= 0) return;
-  deleteProduct(id);
+  await deleteProduct(id);
   revalidatePath("/admin/products");
   revalidatePath("/products");
 }

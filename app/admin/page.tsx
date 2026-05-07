@@ -11,12 +11,14 @@ export default async function AdminDashboard() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
 
-  const products = countProducts();
-  const customers = countCustomers();
-  const newsletter = countNewsletterSubscribers();
-  const orders = countOrders();
-  const revenue = totalRevenueCents();
-  const recent = recentOrders(6);
+  const [products, customers, newsletter, orders, revenue, recent] = await Promise.all([
+    countProducts(),
+    countCustomers(),
+    countNewsletterSubscribers(),
+    countOrders(),
+    totalRevenueCents(),
+    recentOrders(6),
+  ]);
 
   const stats = [
     { label: "Revenue", value: formatPrice(revenue), icon: DollarSign },

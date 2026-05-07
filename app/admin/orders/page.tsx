@@ -6,7 +6,7 @@ import { formatPrice, formatDate } from "@/lib/format";
 export default async function AdminOrdersPage() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
-  const orders = listOrders();
+  const orders = await listOrders();
 
   return (
     <div className="space-y-8">

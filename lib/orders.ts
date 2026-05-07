@@ -1,4 +1,4 @@
-import { db } from "./db";
+import { query, withTransaction } from "./db";
 import type { Customer, Order, OrderItem, Product } from "./types";
 import { generateReference } from "./format";
 
@@ -8,33 +8,29 @@ export type CreateOrderInput = {
   notes?: string | null;
 };
 
-export function createOrder(input: CreateOrderInput): Order {
-  const totalCents = input.items.reduce((sum, l) => sum + l.product.price_cents * l.quantity, 0);
+export async function createOrder(input: CreateOrderInput): Promise<Order> {
+  const totalCents = input.items.reduce(
+    (sum, l) => sum + l.product.price_cents * l.quantity,
+    0
+  );
   const reference = generateReference();
-  const tx = db.transaction(() => {
-    const result = db
-      .prepare(
-        `INSERT INTO orders (reference, customer_id, total_cents, status, notes)
-         VALUES (@reference, @customerId, @totalCents, 'paid', @notes)`
-      )
-      .run({
-        reference,
-        customerId: input.customerId,
-        totalCents,
-        notes: input.notes ?? null,
-      });
-    const orderId = Number(result.lastInsertRowid);
-    const itemStmt = db.prepare(
-      `INSERT INTO order_items (order_id, product_id, title_snapshot, price_cents, quantity)
-       VALUES (?, ?, ?, ?, ?)`
+  return withTransaction(async (client) => {
+    const orderResult = await client.query<Order>(
+      `INSERT INTO orders (reference, customer_id, total_cents, status, notes)
+         VALUES ($1, $2, $3, 'paid', $4)
+       RETURNING *`,
+      [reference, input.customerId, totalCents, input.notes ?? null]
     );
+    const order = orderResult.rows[0];
     for (const line of input.items) {
-      itemStmt.run(orderId, line.product.id, line.product.title, line.product.price_cents, line.quantity);
+      await client.query(
+        `INSERT INTO order_items (order_id, product_id, title_snapshot, price_cents, quantity)
+           VALUES ($1, $2, $3, $4, $5)`,
+        [order.id, line.product.id, line.product.title, line.product.price_cents, line.quantity]
+      );
     }
-    return orderId;
+    return order;
   });
-  const orderId = tx();
-  return db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId) as Order;
 }
 
 export type OrderRow = Order & {
@@ -43,51 +39,66 @@ export type OrderRow = Order & {
   item_count: number;
 };
 
-export function listOrders(): OrderRow[] {
-  return db
-    .prepare(
-      `SELECT o.*, c.name as customer_name, c.email as customer_email,
-              (SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = o.id) as item_count
-         FROM orders o
-         JOIN customers c ON c.id = o.customer_id
-        ORDER BY o.created_at DESC`
-    )
-    .all() as OrderRow[];
+export async function listOrders(): Promise<OrderRow[]> {
+  const result = await query<OrderRow>(
+    `SELECT o.*, c.name as customer_name, c.email as customer_email,
+            (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items WHERE order_id = o.id) as item_count
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+      ORDER BY o.created_at DESC`
+  );
+  return result.rows;
 }
 
-export function getOrderById(id: number): (Order & { customer: Customer; items: OrderItem[] }) | null {
-  const order = db.prepare("SELECT * FROM orders WHERE id = ?").get(id) as Order | undefined;
+export async function getOrderById(
+  id: number
+): Promise<(Order & { customer: Customer; items: OrderItem[] }) | null> {
+  const orderResult = await query<Order>("SELECT * FROM orders WHERE id = $1", [id]);
+  const order = orderResult.rows[0];
   if (!order) return null;
-  const customer = db.prepare("SELECT * FROM customers WHERE id = ?").get(order.customer_id) as Customer;
-  const items = db.prepare("SELECT * FROM order_items WHERE order_id = ?").all(order.id) as OrderItem[];
-  return { ...order, customer, items };
+  const customerResult = await query<Customer>(
+    "SELECT * FROM customers WHERE id = $1",
+    [order.customer_id]
+  );
+  const itemsResult = await query<OrderItem>(
+    "SELECT * FROM order_items WHERE order_id = $1",
+    [order.id]
+  );
+  const customer = customerResult.rows[0];
+  if (!customer) return null;
+  return { ...order, customer, items: itemsResult.rows };
 }
 
-export function getOrderByReference(reference: string): (Order & { customer: Customer; items: OrderItem[] }) | null {
-  const order = db.prepare("SELECT * FROM orders WHERE reference = ?").get(reference) as Order | undefined;
+export async function getOrderByReference(
+  reference: string
+): Promise<(Order & { customer: Customer; items: OrderItem[] }) | null> {
+  const orderResult = await query<Order>("SELECT * FROM orders WHERE reference = $1", [reference]);
+  const order = orderResult.rows[0];
   if (!order) return null;
   return getOrderById(order.id);
 }
 
-export function countOrders(): number {
-  const row = db.prepare("SELECT COUNT(*) as n FROM orders").get() as { n: number };
-  return row.n;
+export async function countOrders(): Promise<number> {
+  const result = await query<{ n: number }>("SELECT COUNT(*)::int as n FROM orders");
+  return result.rows[0].n;
 }
 
-export function totalRevenueCents(): number {
-  const row = db.prepare("SELECT COALESCE(SUM(total_cents), 0) as t FROM orders").get() as { t: number };
-  return row.t;
+export async function totalRevenueCents(): Promise<number> {
+  const result = await query<{ t: number }>(
+    "SELECT COALESCE(SUM(total_cents), 0)::int as t FROM orders"
+  );
+  return result.rows[0].t;
 }
 
-export function recentOrders(limit = 5): OrderRow[] {
-  return db
-    .prepare(
-      `SELECT o.*, c.name as customer_name, c.email as customer_email,
-              (SELECT COALESCE(SUM(quantity), 0) FROM order_items WHERE order_id = o.id) as item_count
-         FROM orders o
-         JOIN customers c ON c.id = o.customer_id
-        ORDER BY o.created_at DESC
-        LIMIT ?`
-    )
-    .all(limit) as OrderRow[];
+export async function recentOrders(limit = 5): Promise<OrderRow[]> {
+  const result = await query<OrderRow>(
+    `SELECT o.*, c.name as customer_name, c.email as customer_email,
+            (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items WHERE order_id = o.id) as item_count
+       FROM orders o
+       JOIN customers c ON c.id = o.customer_id
+      ORDER BY o.created_at DESC
+      LIMIT $1`,
+    [limit]
+  );
+  return result.rows;
 }

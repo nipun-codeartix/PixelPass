@@ -1,45 +1,52 @@
-import { db } from "./db";
+import { query } from "./db";
 import type { Product, ProductStatus } from "./types";
 
-export function listProducts(opts: { onlyPublished?: boolean; category?: string } = {}): Product[] {
+export async function listProducts(
+  opts: { onlyPublished?: boolean; category?: string } = {}
+): Promise<Product[]> {
   const where: string[] = [];
-  const params: Record<string, unknown> = {};
+  const params: unknown[] = [];
   if (opts.onlyPublished) {
     where.push("status = 'published'");
   }
   if (opts.category) {
-    where.push("category = @category");
-    params.category = opts.category;
+    params.push(opts.category);
+    where.push(`category = $${params.length}`);
   }
   const sql = `SELECT * FROM products ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY featured DESC, created_at DESC`;
-  return db.prepare(sql).all(params) as Product[];
+  const result = await query<Product>(sql, params);
+  return result.rows;
 }
 
-export function listFeatured(limit = 4): Product[] {
-  return db
-    .prepare("SELECT * FROM products WHERE status = 'published' AND featured = 1 ORDER BY created_at DESC LIMIT ?")
-    .all(limit) as Product[];
+export async function listFeatured(limit = 4): Promise<Product[]> {
+  const result = await query<Product>(
+    "SELECT * FROM products WHERE status = 'published' AND featured = 1 ORDER BY created_at DESC LIMIT $1",
+    [limit]
+  );
+  return result.rows;
 }
 
-export function listCategories(): string[] {
-  const rows = db
-    .prepare("SELECT DISTINCT category FROM products WHERE status = 'published' ORDER BY category")
-    .all() as { category: string }[];
-  return rows.map((r) => r.category);
+export async function listCategories(): Promise<string[]> {
+  const result = await query<{ category: string }>(
+    "SELECT DISTINCT category FROM products WHERE status = 'published' ORDER BY category"
+  );
+  return result.rows.map((r) => r.category);
 }
 
-export function getProductBySlug(slug: string): Product | null {
-  return (db.prepare("SELECT * FROM products WHERE slug = ?").get(slug) as Product) ?? null;
+export async function getProductBySlug(slug: string): Promise<Product | null> {
+  const result = await query<Product>("SELECT * FROM products WHERE slug = $1", [slug]);
+  return result.rows[0] ?? null;
 }
 
-export function getProductById(id: number): Product | null {
-  return (db.prepare("SELECT * FROM products WHERE id = ?").get(id) as Product) ?? null;
+export async function getProductById(id: number): Promise<Product | null> {
+  const result = await query<Product>("SELECT * FROM products WHERE id = $1", [id]);
+  return result.rows[0] ?? null;
 }
 
-export function getProductsByIds(ids: number[]): Product[] {
+export async function getProductsByIds(ids: number[]): Promise<Product[]> {
   if (ids.length === 0) return [];
-  const placeholders = ids.map(() => "?").join(",");
-  return db.prepare(`SELECT * FROM products WHERE id IN (${placeholders})`).all(...ids) as Product[];
+  const result = await query<Product>("SELECT * FROM products WHERE id = ANY($1::int[])", [ids]);
+  return result.rows;
 }
 
 export type ProductInput = {
@@ -55,45 +62,62 @@ export type ProductInput = {
   status: ProductStatus;
 };
 
-export function createProduct(input: ProductInput): number {
-  const result = db
-    .prepare(
-      `INSERT INTO products (slug, title, tagline, description, price_cents, category, image_url, file_url, featured, status)
-       VALUES (@slug, @title, @tagline, @description, @priceCents, @category, @imageUrl, @fileUrl, @featured, @status)`
-    )
-    .run({
-      ...input,
-      featured: input.featured ? 1 : 0,
-    });
-  return Number(result.lastInsertRowid);
+export async function createProduct(input: ProductInput): Promise<number> {
+  const result = await query<{ id: number }>(
+    `INSERT INTO products (slug, title, tagline, description, price_cents, category, image_url, file_url, featured, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING id`,
+    [
+      input.slug,
+      input.title,
+      input.tagline,
+      input.description,
+      input.priceCents,
+      input.category,
+      input.imageUrl,
+      input.fileUrl,
+      input.featured ? 1 : 0,
+      input.status,
+    ]
+  );
+  return result.rows[0].id;
 }
 
-export function updateProduct(id: number, input: ProductInput): void {
-  db.prepare(
+export async function updateProduct(id: number, input: ProductInput): Promise<void> {
+  await query(
     `UPDATE products SET
-       slug = @slug,
-       title = @title,
-       tagline = @tagline,
-       description = @description,
-       price_cents = @priceCents,
-       category = @category,
-       image_url = @imageUrl,
-       file_url = @fileUrl,
-       featured = @featured,
-       status = @status
-     WHERE id = @id`
-  ).run({
-    id,
-    ...input,
-    featured: input.featured ? 1 : 0,
-  });
+       slug = $1,
+       title = $2,
+       tagline = $3,
+       description = $4,
+       price_cents = $5,
+       category = $6,
+       image_url = $7,
+       file_url = $8,
+       featured = $9,
+       status = $10
+     WHERE id = $11`,
+    [
+      input.slug,
+      input.title,
+      input.tagline,
+      input.description,
+      input.priceCents,
+      input.category,
+      input.imageUrl,
+      input.fileUrl,
+      input.featured ? 1 : 0,
+      input.status,
+      id,
+    ]
+  );
 }
 
-export function deleteProduct(id: number): void {
-  db.prepare("DELETE FROM products WHERE id = ?").run(id);
+export async function deleteProduct(id: number): Promise<void> {
+  await query("DELETE FROM products WHERE id = $1", [id]);
 }
 
-export function countProducts(): number {
-  const row = db.prepare("SELECT COUNT(*) as n FROM products").get() as { n: number };
-  return row.n;
+export async function countProducts(): Promise<number> {
+  const result = await query<{ n: number }>("SELECT COUNT(*)::int as n FROM products");
+  return result.rows[0].n;
 }

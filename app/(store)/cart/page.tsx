@@ -4,8 +4,8 @@ import { getCartLines } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
 import { removeFromCartAction, updateCartItemAction } from "../../actions/cart-actions";
 
-export default function CartPage() {
-  const { lines, subtotalCents } = getCartLines();
+export default async function CartPage() {
+  const { lines, subtotalCents } = await getCartLines();
 
   if (lines.length === 0) {
     return (

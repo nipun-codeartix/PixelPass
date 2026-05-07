@@ -1,31 +1,63 @@
-import Database from "better-sqlite3";
-import fs from "node:fs";
-import path from "node:path";
+import { Pool, neonConfig, types, type PoolClient } from "@neondatabase/serverless";
+import ws from "ws";
 
-const dataDir = path.join(process.cwd(), "data");
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+if (!neonConfig.webSocketConstructor) {
+  neonConfig.webSocketConstructor = ws;
 }
 
-const dbPath = path.join(dataDir, "app.db");
+types.setTypeParser(20, (val) => Number(val));
+types.setTypeParser(1700, (val) => Number(val));
 
 declare global {
   // eslint-disable-next-line no-var
-  var __db: Database.Database | undefined;
+  var __pgPool: Pool | undefined;
 }
 
-export const db: Database.Database =
-  global.__db ?? new Database(dbPath);
+export function getPool(): Pool {
+  if (global.__pgPool) return global.__pgPool;
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error(
+      "DATABASE_URL is not set. Add it to .env.local for local development or to your hosting provider's environment variables."
+    );
+  }
+  const pool = new Pool({ connectionString: url });
+  global.__pgPool = pool;
+  return pool;
+}
 
-if (!global.__db) {
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  global.__db = db;
+export async function query<T extends Record<string, unknown> = Record<string, unknown>>(
+  text: string,
+  params?: unknown[]
+): Promise<{ rows: T[] }> {
+  const result = await getPool().query<T>(text, params as unknown[]);
+  return { rows: result.rows };
+}
+
+export async function withTransaction<T>(
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // ignore rollback failures
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export const schema = `
 CREATE TABLE IF NOT EXISTS products (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,
   title TEXT NOT NULL,
   tagline TEXT NOT NULL,
@@ -36,54 +68,50 @@ CREATE TABLE IF NOT EXISTS products (
   file_url TEXT NOT NULL,
   featured INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'published',
-  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now') * 1000)
+  created_at BIGINT NOT NULL DEFAULT (extract(epoch from now()) * 1000)::bigint
 );
 
 CREATE TABLE IF NOT EXISTS customers (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   country TEXT,
   newsletter INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now') * 1000)
+  created_at BIGINT NOT NULL DEFAULT (extract(epoch from now()) * 1000)::bigint
 );
 
 CREATE TABLE IF NOT EXISTS orders (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   reference TEXT NOT NULL UNIQUE,
-  customer_id INTEGER NOT NULL,
+  customer_id INTEGER NOT NULL REFERENCES customers(id),
   total_cents INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'paid',
   notes TEXT,
-  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now') * 1000),
-  FOREIGN KEY (customer_id) REFERENCES customers(id)
+  created_at BIGINT NOT NULL DEFAULT (extract(epoch from now()) * 1000)::bigint
 );
 
 CREATE TABLE IF NOT EXISTS order_items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  order_id INTEGER NOT NULL,
-  product_id INTEGER NOT NULL,
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id INTEGER NOT NULL REFERENCES products(id),
   title_snapshot TEXT NOT NULL,
   price_cents INTEGER NOT NULL,
-  quantity INTEGER NOT NULL,
-  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
-  FOREIGN KEY (product_id) REFERENCES products(id)
+  quantity INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS admin_users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   name TEXT NOT NULL,
-  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now') * 1000)
+  created_at BIGINT NOT NULL DEFAULT (extract(epoch from now()) * 1000)::bigint
 );
 
 CREATE TABLE IF NOT EXISTS admin_sessions (
   token TEXT PRIMARY KEY,
-  admin_id INTEGER NOT NULL,
-  created_at INTEGER NOT NULL DEFAULT (strftime('%s','now') * 1000),
-  expires_at INTEGER NOT NULL,
-  FOREIGN KEY (admin_id) REFERENCES admin_users(id) ON DELETE CASCADE
+  admin_id INTEGER NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+  created_at BIGINT NOT NULL DEFAULT (extract(epoch from now()) * 1000)::bigint,
+  expires_at BIGINT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
@@ -92,4 +120,6 @@ CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
 `;
 
-db.exec(schema);
+export async function migrate(): Promise<void> {
+  await getPool().query(schema);
+}

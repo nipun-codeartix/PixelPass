@@ -40,19 +40,19 @@ export async function placeOrderAction(
     return { errors };
   }
 
-  const { lines } = getCartLines();
+  const { lines } = await getCartLines();
   if (lines.length === 0) {
     return { message: "Your cart is empty." };
   }
 
-  const customer = upsertCustomer({
+  const customer = await upsertCustomer({
     email: parsed.data.email.toLowerCase(),
     name: parsed.data.name,
     country: parsed.data.country?.trim() ? parsed.data.country.trim() : null,
     newsletter: parsed.data.newsletter === "on" || parsed.data.newsletter === "true",
   });
 
-  const order = createOrder({
+  const order = await createOrder({
     customerId: customer.id,
     items: lines.map((l) => ({ product: l.product, quantity: l.quantity })),
     notes: parsed.data.notes?.trim() ? parsed.data.notes.trim() : null,

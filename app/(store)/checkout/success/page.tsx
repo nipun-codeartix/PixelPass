@@ -7,12 +7,18 @@ import { formatPrice, formatDate } from "@/lib/format";
 
 type SearchParams = { ref?: string };
 
-export default function SuccessPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function SuccessPage({ searchParams }: { searchParams: SearchParams }) {
   const ref = searchParams.ref;
   if (!ref) notFound();
 
-  const order = getOrderByReference(ref);
+  const order = await getOrderByReference(ref);
   if (!order) notFound();
+
+  const productMap = new Map(
+    (await Promise.all(order.items.map((item) => getProductById(item.product_id))))
+      .filter((p): p is NonNullable<typeof p> => p !== null)
+      .map((p) => [p.id, p])
+  );
 
   return (
     <div className="container-x py-20">
@@ -47,7 +53,7 @@ export default function SuccessPage({ searchParams }: { searchParams: SearchPara
           <p className="eyebrow">Your downloads</p>
           <ul className="mt-4 divide-y divide-ink/8">
             {order.items.map((item) => {
-              const product = getProductById(item.product_id);
+              const product = productMap.get(item.product_id);
               return (
                 <li key={item.id} className="flex items-center justify-between gap-4 py-4">
                   <div>

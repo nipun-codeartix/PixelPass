@@ -3,9 +3,11 @@ import { ArrowUpRight, Sparkles, ShieldCheck, Layers } from "lucide-react";
 import { ProductCard } from "@/components/storefront/product-card";
 import { listFeatured, listProducts } from "@/lib/products";
 
-export default function HomePage() {
-  const featured = listFeatured(3);
-  const recent = listProducts({ onlyPublished: true }).slice(0, 6);
+export default async function HomePage() {
+  const [featured, recent] = await Promise.all([
+    listFeatured(3),
+    listProducts({ onlyPublished: true }).then((all) => all.slice(0, 6)),
+  ]);
 
   return (
     <>

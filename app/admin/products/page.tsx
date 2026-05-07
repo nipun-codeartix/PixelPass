@@ -9,7 +9,7 @@ import { deleteProductAction } from "../../actions/admin-actions";
 export default async function AdminProductsPage() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
-  const products = listProducts();
+  const products = await listProducts();
 
   return (
     <div className="space-y-8">

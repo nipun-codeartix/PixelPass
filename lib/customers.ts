@@ -1,48 +1,38 @@
-import { db } from "./db";
+import { query } from "./db";
 import type { Customer } from "./types";
 
-export function upsertCustomer(input: {
+export async function upsertCustomer(input: {
   email: string;
   name: string;
   country: string | null;
   newsletter: boolean;
-}): Customer {
-  const existing = db.prepare("SELECT * FROM customers WHERE email = ?").get(input.email) as Customer | undefined;
-  if (existing) {
-    db.prepare(
-      `UPDATE customers SET name = @name, country = @country, newsletter = @newsletter WHERE id = @id`
-    ).run({
-      id: existing.id,
-      name: input.name,
-      country: input.country,
-      newsletter: input.newsletter ? 1 : 0,
-    });
-    return db.prepare("SELECT * FROM customers WHERE id = ?").get(existing.id) as Customer;
-  }
-  const result = db
-    .prepare(
-      `INSERT INTO customers (email, name, country, newsletter)
-       VALUES (@email, @name, @country, @newsletter)`
-    )
-    .run({
-      email: input.email,
-      name: input.name,
-      country: input.country,
-      newsletter: input.newsletter ? 1 : 0,
-    });
-  return db.prepare("SELECT * FROM customers WHERE id = ?").get(Number(result.lastInsertRowid)) as Customer;
+}): Promise<Customer> {
+  const result = await query<Customer>(
+    `INSERT INTO customers (email, name, country, newsletter)
+       VALUES ($1, $2, $3, $4)
+     ON CONFLICT (email) DO UPDATE SET
+       name = EXCLUDED.name,
+       country = EXCLUDED.country,
+       newsletter = EXCLUDED.newsletter
+     RETURNING *`,
+    [input.email, input.name, input.country, input.newsletter ? 1 : 0]
+  );
+  return result.rows[0];
 }
 
-export function listCustomers(): Customer[] {
-  return db.prepare("SELECT * FROM customers ORDER BY created_at DESC").all() as Customer[];
+export async function listCustomers(): Promise<Customer[]> {
+  const result = await query<Customer>("SELECT * FROM customers ORDER BY created_at DESC");
+  return result.rows;
 }
 
-export function countCustomers(): number {
-  const row = db.prepare("SELECT COUNT(*) as n FROM customers").get() as { n: number };
-  return row.n;
+export async function countCustomers(): Promise<number> {
+  const result = await query<{ n: number }>("SELECT COUNT(*)::int as n FROM customers");
+  return result.rows[0].n;
 }
 
-export function countNewsletterSubscribers(): number {
-  const row = db.prepare("SELECT COUNT(*) as n FROM customers WHERE newsletter = 1").get() as { n: number };
-  return row.n;
+export async function countNewsletterSubscribers(): Promise<number> {
+  const result = await query<{ n: number }>(
+    "SELECT COUNT(*)::int as n FROM customers WHERE newsletter = 1"
+  );
+  return result.rows[0].n;
 }

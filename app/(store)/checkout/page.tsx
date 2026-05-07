@@ -4,8 +4,8 @@ import { getCartLines } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
 import { CheckoutForm } from "./checkout-form";
 
-export default function CheckoutPage() {
-  const { lines, subtotalCents } = getCartLines();
+export default async function CheckoutPage() {
+  const { lines, subtotalCents } = await getCartLines();
   if (lines.length === 0) {
     redirect("/cart");
   }
