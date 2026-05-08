@@ -4,8 +4,8 @@ import { getCartLines } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
 import { CheckoutForm } from "./checkout-form";
 
-export default function CheckoutPage() {
-  const { lines, subtotalCents } = getCartLines();
+export default async function CheckoutPage() {
+  const { lines, subtotalCents } = await getCartLines();
   if (lines.length === 0) {
     redirect("/cart");
   }
@@ -30,7 +30,7 @@ export default function CheckoutPage() {
         </div>
 
         <aside className="lg:col-span-5">
-          <div className="card sticky top-24 p-6 md:p-8">
+          <div className="glass sticky top-24 p-6 md:p-8">
             <p className="eyebrow">Your order</p>
             <ul className="mt-6 space-y-4">
               {lines.map((line) => (
@@ -40,30 +40,30 @@ export default function CheckoutPage() {
                   </div>
                   <div className="flex flex-1 items-start justify-between gap-3">
                     <div>
-                      <p className="font-medium text-ink">{line.product.title}</p>
+                      <p className="font-semibold text-ink">{line.product.title}</p>
                       <p className="text-xs text-ink-muted">
                         {line.product.category} · Qty {line.quantity}
                       </p>
                     </div>
-                    <p className="text-sm font-medium tracking-tight text-ink">
+                    <p className="text-sm font-semibold tracking-tight text-ink">
                       {formatPrice(line.subtotalCents)}
                     </p>
                   </div>
                 </li>
               ))}
             </ul>
-            <div className="mt-6 space-y-3 border-t border-ink/8 pt-6 text-sm text-ink-muted">
+            <div className="mt-6 space-y-3 border-t border-white/40 pt-6 text-sm text-ink-muted">
               <div className="flex items-center justify-between">
                 <span>Subtotal</span>
-                <span className="text-ink">{formatPrice(subtotalCents)}</span>
+                <span className="font-medium text-ink">{formatPrice(subtotalCents)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span>Tax</span>
                 <span className="text-ink-subtle">$0.00</span>
               </div>
-              <div className="flex items-baseline justify-between border-t border-ink/8 pt-3">
+              <div className="flex items-baseline justify-between border-t border-white/40 pt-3">
                 <span className="text-sm">Total</span>
-                <span className="font-display text-3xl tracking-tight text-ink">
+                <span className="font-display text-3xl font-extrabold tracking-tight text-ink">
                   {formatPrice(subtotalCents)}
                 </span>
               </div>

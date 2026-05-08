@@ -1,11 +1,14 @@
-import { db } from "../lib/db";
+import { config } from "dotenv";
+config({ path: ".env.local" });
+
+import { migrate, query } from "../lib/db";
 import { createProduct } from "../lib/products";
 import { createAdminUser, getAdminByEmail, hashPassword } from "../lib/auth";
 
 const DEFAULT_ADMIN = {
-  email: "admin@olemark.test",
-  name: "Olemark Admin",
-  password: "olemark123",
+  email: "admin@pixelpass.test",
+  name: "PixelPASS Admin",
+  password: "pixelpass123",
 };
 
 const PRODUCTS = [
@@ -132,22 +135,29 @@ Comes in Keynote, PowerPoint, Google Slides and Figma.`,
 ];
 
 async function seed() {
+  console.log("Ensuring schema is up to date…");
+  await migrate();
+
   console.log("Seeding database…");
 
-  if (!getAdminByEmail(DEFAULT_ADMIN.email)) {
+  if (!(await getAdminByEmail(DEFAULT_ADMIN.email))) {
     const hash = await hashPassword(DEFAULT_ADMIN.password);
-    createAdminUser({ email: DEFAULT_ADMIN.email, name: DEFAULT_ADMIN.name, passwordHash: hash });
+    await createAdminUser({
+      email: DEFAULT_ADMIN.email,
+      name: DEFAULT_ADMIN.name,
+      passwordHash: hash,
+    });
     console.log(`  ✓ Created admin ${DEFAULT_ADMIN.email} (password: ${DEFAULT_ADMIN.password})`);
   } else {
     console.log("  • Admin already exists");
   }
 
-  const existing = db.prepare("SELECT slug FROM products").all() as { slug: string }[];
-  const existingSlugs = new Set(existing.map((r) => r.slug));
+  const existing = await query<{ slug: string }>("SELECT slug FROM products");
+  const existingSlugs = new Set(existing.rows.map((r) => r.slug));
   let created = 0;
   for (const p of PRODUCTS) {
     if (existingSlugs.has(p.slug)) continue;
-    createProduct({
+    await createProduct({
       slug: p.slug,
       title: p.title,
       tagline: p.tagline,

@@ -7,22 +7,33 @@ import { formatPrice, formatDate } from "@/lib/format";
 
 type SearchParams = { ref?: string };
 
-export default function SuccessPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function SuccessPage({ searchParams }: { searchParams: SearchParams }) {
   const ref = searchParams.ref;
   if (!ref) notFound();
 
-  const order = getOrderByReference(ref);
+  const order = await getOrderByReference(ref);
   if (!order) notFound();
+
+  const productMap = new Map(
+    (await Promise.all(order.items.map((item) => getProductById(item.product_id))))
+      .filter((p): p is NonNullable<typeof p> => p !== null)
+      .map((p) => [p.id, p])
+  );
 
   return (
     <div className="container-x py-20">
-      <div className="card mx-auto max-w-2xl p-10 md:p-14">
+      <div className="glass mx-auto max-w-2xl p-10 md:p-14">
         <div className="flex flex-col items-center text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-soft text-accent">
             <CheckCircle2 className="h-7 w-7" />
           </div>
           <p className="eyebrow mt-6">Order confirmed</p>
-          <h1 className="display-h2 mt-3">Thank you, {order.customer.name.split(" ")[0]}.</h1>
+          <h1 className="display-h2 mt-3 font-bold">Thank you, {order.customer.name.split(" ")[0]}.</h1>
+          {order.customer.customer_number && (
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/70 px-3 py-1 font-mono text-xs font-semibold text-ink-muted backdrop-blur">
+              Customer #{order.customer.customer_number}
+            </p>
+          )}
           <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-muted md:text-base">
             We&apos;ve emailed your receipt and download links to{" "}
             <span className="text-ink">{order.customer.email}</span>. Your goods are
@@ -30,15 +41,15 @@ export default function SuccessPage({ searchParams }: { searchParams: SearchPara
           </p>
         </div>
 
-        <div className="mt-10 rounded-xl border border-ink/8 bg-cream-100 px-5 py-4 text-sm">
+        <div className="glass-sm mt-10 px-5 py-4 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs uppercase tracking-[0.16em] text-ink-muted">Reference</p>
-              <p className="font-mono text-base text-ink">{order.reference}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-muted">Reference</p>
+              <p className="mt-1 font-mono text-base font-semibold text-ink">{order.reference}</p>
             </div>
             <div className="text-right">
-              <p className="text-xs uppercase tracking-[0.16em] text-ink-muted">Placed</p>
-              <p className="text-base text-ink">{formatDate(order.created_at)}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-muted">Placed</p>
+              <p className="mt-1 text-base font-medium text-ink">{formatDate(order.created_at)}</p>
             </div>
           </div>
         </div>
@@ -47,7 +58,7 @@ export default function SuccessPage({ searchParams }: { searchParams: SearchPara
           <p className="eyebrow">Your downloads</p>
           <ul className="mt-4 divide-y divide-ink/8">
             {order.items.map((item) => {
-              const product = getProductById(item.product_id);
+              const product = productMap.get(item.product_id);
               return (
                 <li key={item.id} className="flex items-center justify-between gap-4 py-4">
                   <div>
@@ -69,9 +80,9 @@ export default function SuccessPage({ searchParams }: { searchParams: SearchPara
           </ul>
         </div>
 
-        <div className="mt-10 flex items-center justify-between border-t border-ink/8 pt-6">
-          <span className="text-sm text-ink-muted">Total paid</span>
-          <span className="font-display text-3xl tracking-tight">{formatPrice(order.total_cents)}</span>
+        <div className="mt-10 flex items-center justify-between border-t border-white/40 pt-6">
+          <span className="text-sm font-medium text-ink-muted">Total paid</span>
+          <span className="font-display text-3xl font-extrabold tracking-tight">{formatPrice(order.total_cents)}</span>
         </div>
 
         <div className="mt-10 flex justify-center">

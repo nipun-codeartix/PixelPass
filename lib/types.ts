@@ -17,6 +17,7 @@ export type Product = {
 
 export type Customer = {
   id: number;
+  customer_number: string;
   email: string;
   name: string;
   country: string | null;
@@ -31,6 +32,7 @@ export type Order = {
   total_cents: number;
   status: string;
   notes: string | null;
+  warranty_until: number | null;
   created_at: number;
 };
 

@@ -40,10 +40,10 @@ export function getCartItems(): CartItem[] {
   return readCookieCart();
 }
 
-export function getCartLines(): { lines: CartLine[]; subtotalCents: number } {
+export async function getCartLines(): Promise<{ lines: CartLine[]; subtotalCents: number }> {
   const items = readCookieCart();
   if (items.length === 0) return { lines: [], subtotalCents: 0 };
-  const products = getProductsByIds(items.map((i) => i.productId));
+  const products = await getProductsByIds(items.map((i) => i.productId));
   const productMap = new Map(products.map((p) => [p.id, p]));
   const lines: CartLine[] = [];
   for (const item of items) {

@@ -6,7 +6,7 @@ export function ProductCard({ product }: { product: Product }) {
   return (
     <Link
       href={`/products/${product.slug}`}
-      className="group block overflow-hidden rounded-2xl border border-ink/8 bg-white shadow-soft transition hover:-translate-y-0.5 hover:shadow-card"
+      className="group block overflow-hidden rounded-2xl border border-white/60 bg-white/65 shadow-card backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-white/80 hover:shadow-glow"
     >
       <div className="aspect-[4/3] overflow-hidden bg-cream-100">
         <img
@@ -20,15 +20,15 @@ export function ProductCard({ product }: { product: Product }) {
           <span className="badge">{product.category}</span>
           {product.featured ? <span className="badge-accent">Featured</span> : null}
         </div>
-        <h3 className="mt-1 font-display text-xl leading-snug tracking-tight">
+        <h3 className="mt-1 font-display text-xl font-bold leading-snug tracking-tight">
           {product.title}
         </h3>
-        <p className="text-sm leading-relaxed text-ink-muted line-clamp-2">{product.tagline}</p>
+        <p className="text-sm font-normal leading-relaxed text-ink-muted line-clamp-2">{product.tagline}</p>
         <div className="mt-3 flex items-center justify-between">
-          <span className="text-base font-medium tracking-tight text-ink">
+          <span className="font-display text-lg font-bold tracking-tight text-ink">
             {formatPrice(product.price_cents)}
           </span>
-          <span className="text-xs uppercase tracking-[0.18em] text-ink-subtle group-hover:text-ink">
+          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-subtle transition group-hover:text-ink">
             View →
           </span>
         </div>

@@ -19,6 +19,8 @@ import {
   updateProduct,
   type ProductInput,
 } from "@/lib/products";
+import { updateCustomer } from "@/lib/customers";
+import { setOrderWarranty } from "@/lib/orders";
 
 const LoginSchema = z.object({
   email: z.string().trim().email().max(180),
@@ -37,7 +39,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   if (!parsed.success) {
     return { error: "Enter a valid email and password." };
   }
-  const admin = getAdminByEmail(parsed.data.email);
+  const admin = await getAdminByEmail(parsed.data.email);
   if (!admin) {
     return { error: "Invalid credentials." };
   }
@@ -45,7 +47,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   if (!ok) {
     return { error: "Invalid credentials." };
   }
-  const token = startSession(admin.id);
+  const token = await startSession(admin.id);
   await setSessionCookie(token);
   redirect("/admin");
 }
@@ -53,7 +55,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 export async function logoutAction(): Promise<void> {
   const store = cookies();
   const token = store.get(ADMIN_COOKIE)?.value;
-  if (token) endSession(token);
+  if (token) await endSession(token);
   await clearSessionCookie();
   redirect("/admin/login");
 }
@@ -119,14 +121,18 @@ function parseProductForm(formData: FormData): { ok: true; data: ProductInput } 
   };
 }
 
+function isUniqueViolation(msg: string): boolean {
+  return msg.includes("UNIQUE") || msg.includes("duplicate key");
+}
+
 export async function createProductAction(_prev: ProductFormState, formData: FormData): Promise<ProductFormState> {
   const parsed = parseProductForm(formData);
   if (!parsed.ok) return { errors: parsed.errors };
   try {
-    createProduct(parsed.data);
+    await createProduct(parsed.data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Could not create product";
-    return { message: msg.includes("UNIQUE") ? "Slug is already in use." : msg };
+    return { message: isUniqueViolation(msg) ? "Slug is already in use." : msg };
   }
   revalidatePath("/admin/products");
   revalidatePath("/products");
@@ -141,10 +147,10 @@ export async function updateProductAction(
   const parsed = parseProductForm(formData);
   if (!parsed.ok) return { errors: parsed.errors };
   try {
-    updateProduct(id, parsed.data);
+    await updateProduct(id, parsed.data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Could not update product";
-    return { message: msg.includes("UNIQUE") ? "Slug is already in use." : msg };
+    return { message: isUniqueViolation(msg) ? "Slug is already in use." : msg };
   }
   revalidatePath("/admin/products");
   revalidatePath(`/products/${parsed.data.slug}`);
@@ -155,7 +161,90 @@ export async function updateProductAction(
 export async function deleteProductAction(formData: FormData): Promise<void> {
   const id = Number(formData.get("id"));
   if (!Number.isFinite(id) || id <= 0) return;
-  deleteProduct(id);
+  await deleteProduct(id);
   revalidatePath("/admin/products");
   revalidatePath("/products");
+}
+
+const CustomerSchema = z.object({
+  email: z.string().trim().email().max(180),
+  name: z.string().trim().min(1).max(140),
+  country: z.string().trim().max(80).optional(),
+  newsletter: z.string().optional().nullable(),
+});
+
+export type CustomerFormState = {
+  errors?: Record<string, string>;
+  message?: string;
+  success?: boolean;
+};
+
+export async function updateCustomerAction(
+  id: number,
+  _prev: CustomerFormState,
+  formData: FormData
+): Promise<CustomerFormState> {
+  const parsed = CustomerSchema.safeParse({
+    email: formData.get("email"),
+    name: formData.get("name"),
+    country: formData.get("country") ?? "",
+    newsletter: formData.get("newsletter"),
+  });
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.join(".");
+      if (!errors[key]) errors[key] = issue.message;
+    }
+    return { errors };
+  }
+  try {
+    await updateCustomer(id, {
+      email: parsed.data.email,
+      name: parsed.data.name,
+      country: parsed.data.country ? parsed.data.country : null,
+      newsletter: parsed.data.newsletter === "on" || parsed.data.newsletter === "true",
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Could not update customer";
+    return { message: isUniqueViolation(msg) ? "Email is already used by another customer." : msg };
+  }
+  revalidatePath("/admin/customers");
+  revalidatePath(`/admin/customers/${id}`);
+  return { success: true, message: "Customer updated." };
+}
+
+function parseDateInputToTimestamp(value: string | null): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const match = /^\d{4}-\d{2}-\d{2}$/.exec(trimmed);
+  if (!match) return null;
+  const date = new Date(`${trimmed}T23:59:59.999Z`);
+  const ms = date.getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+export async function setOrderWarrantyAction(formData: FormData): Promise<void> {
+  const orderId = Number(formData.get("orderId"));
+  const customerId = Number(formData.get("customerId"));
+  if (!Number.isFinite(orderId) || orderId <= 0) return;
+  const raw = formData.get("warrantyUntil");
+  const warrantyUntil = parseDateInputToTimestamp(typeof raw === "string" ? raw : null);
+  await setOrderWarranty(orderId, warrantyUntil);
+  if (Number.isFinite(customerId) && customerId > 0) {
+    revalidatePath(`/admin/customers/${customerId}`);
+  }
+  revalidatePath("/admin/orders");
+}
+
+export async function clearOrderWarrantyAction(formData: FormData): Promise<void> {
+  const orderId = Number(formData.get("orderId"));
+  const customerId = Number(formData.get("customerId"));
+  if (!Number.isFinite(orderId) || orderId <= 0) return;
+  await setOrderWarranty(orderId, null);
+  if (Number.isFinite(customerId) && customerId > 0) {
+    revalidatePath(`/admin/customers/${customerId}`);
+  }
+  revalidatePath("/admin/orders");
 }

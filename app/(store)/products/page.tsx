@@ -4,10 +4,12 @@ import { listCategories, listProducts } from "@/lib/products";
 
 type SearchParams = { category?: string };
 
-export default function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
-  const categories = listCategories();
+export default async function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
   const active = searchParams.category;
-  const products = listProducts({ onlyPublished: true, category: active });
+  const [categories, products] = await Promise.all([
+    listCategories(),
+    listProducts({ onlyPublished: true, category: active }),
+  ]);
 
   return (
     <div className="container-wide py-16">
@@ -22,7 +24,7 @@ export default function ProductsPage({ searchParams }: { searchParams: SearchPar
       <div className="mt-10 flex flex-wrap items-center gap-2">
         <Link
           href="/products"
-          className={`rounded-full border px-4 py-2 text-sm transition ${!active ? "border-ink bg-ink text-cream-50" : "border-ink/15 bg-white text-ink-muted hover:border-ink/40 hover:text-ink"}`}
+          className={`rounded-full border px-4 py-2 text-sm font-medium transition ${!active ? "border-ink bg-ink text-cream-50 shadow-card" : "border-white/60 bg-white/70 text-ink-muted backdrop-blur hover:border-ink/30 hover:text-ink"}`}
         >
           All
         </Link>
@@ -30,7 +32,7 @@ export default function ProductsPage({ searchParams }: { searchParams: SearchPar
           <Link
             key={c}
             href={`/products?category=${encodeURIComponent(c)}`}
-            className={`rounded-full border px-4 py-2 text-sm transition ${active === c ? "border-ink bg-ink text-cream-50" : "border-ink/15 bg-white text-ink-muted hover:border-ink/40 hover:text-ink"}`}
+            className={`rounded-full border px-4 py-2 text-sm font-medium transition ${active === c ? "border-ink bg-ink text-cream-50 shadow-card" : "border-white/60 bg-white/70 text-ink-muted backdrop-blur hover:border-ink/30 hover:text-ink"}`}
           >
             {c}
           </Link>
@@ -38,8 +40,8 @@ export default function ProductsPage({ searchParams }: { searchParams: SearchPar
       </div>
 
       {products.length === 0 ? (
-        <div className="mt-16 rounded-2xl border border-ink/8 bg-white px-10 py-20 text-center">
-          <p className="font-display text-2xl">Nothing here yet.</p>
+        <div className="glass mt-16 px-10 py-20 text-center">
+          <p className="font-display text-2xl font-bold">Nothing here yet.</p>
           <p className="mt-2 text-sm text-ink-muted">
             Try another category — or check back soon.
           </p>

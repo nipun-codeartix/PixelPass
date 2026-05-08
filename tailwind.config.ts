@@ -34,11 +34,15 @@ const config: Config = {
         display: ["var(--font-display)", "Georgia", "serif"],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(10,10,10,0.04), 0 8px 24px -12px rgba(10,10,10,0.08)",
+        card: "0 1px 2px rgba(10,10,10,0.04), 0 8px 24px -12px rgba(10,10,10,0.10), 0 24px 48px -28px rgba(10,10,10,0.18)",
         soft: "0 1px 2px rgba(10,10,10,0.04)",
+        glow: "0 30px 80px -40px rgba(47,111,78,0.35)",
       },
       borderRadius: {
         xl: "0.875rem",
+      },
+      backdropBlur: {
+        xs: "2px",
       },
     },
   },
