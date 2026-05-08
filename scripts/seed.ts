@@ -6,9 +6,9 @@ import { createProduct } from "../lib/products";
 import { createAdminUser, getAdminByEmail, hashPassword } from "../lib/auth";
 
 const DEFAULT_ADMIN = {
-  email: "admin@olemark.test",
-  name: "Olemark Admin",
-  password: "olemark123",
+  email: "admin@pixelpass.test",
+  name: "PixelPASS Admin",
+  password: "pixelpass123",
 };
 
 const PRODUCTS = [

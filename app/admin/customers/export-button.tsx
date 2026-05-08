@@ -4,7 +4,7 @@ import { Download } from "lucide-react";
 import type { Customer } from "@/lib/types";
 
 function toCsv(rows: Customer[]): string {
-  const header = ["id", "name", "email", "country", "newsletter", "created_at"];
+  const header = ["customer_number", "id", "name", "email", "country", "newsletter", "created_at"];
   const escape = (v: unknown) => {
     if (v === null || v === undefined) return "";
     const s = String(v).replace(/"/g, '""');
@@ -12,6 +12,7 @@ function toCsv(rows: Customer[]): string {
   };
   const lines = rows.map((c) =>
     [
+      c.customer_number ?? "",
       c.id,
       c.name,
       c.email,

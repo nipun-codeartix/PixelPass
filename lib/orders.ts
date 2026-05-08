@@ -36,12 +36,13 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
 export type OrderRow = Order & {
   customer_name: string;
   customer_email: string;
+  customer_number: string | null;
   item_count: number;
 };
 
 export async function listOrders(): Promise<OrderRow[]> {
   const result = await query<OrderRow>(
-    `SELECT o.*, c.name as customer_name, c.email as customer_email,
+    `SELECT o.*, c.name as customer_name, c.email as customer_email, c.customer_number as customer_number,
             (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items WHERE order_id = o.id) as item_count
        FROM orders o
        JOIN customers c ON c.id = o.customer_id
@@ -78,6 +79,27 @@ export async function getOrderByReference(
   return getOrderById(order.id);
 }
 
+export type CustomerOrderRow = Order & { item_count: number };
+
+export async function listOrdersByCustomer(customerId: number): Promise<CustomerOrderRow[]> {
+  const result = await query<CustomerOrderRow>(
+    `SELECT o.*,
+            (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items WHERE order_id = o.id) as item_count
+       FROM orders o
+      WHERE o.customer_id = $1
+      ORDER BY o.created_at DESC`,
+    [customerId]
+  );
+  return result.rows;
+}
+
+export async function setOrderWarranty(
+  orderId: number,
+  warrantyUntil: number | null
+): Promise<void> {
+  await query("UPDATE orders SET warranty_until = $1 WHERE id = $2", [warrantyUntil, orderId]);
+}
+
 export async function countOrders(): Promise<number> {
   const result = await query<{ n: number }>("SELECT COUNT(*)::int as n FROM orders");
   return result.rows[0].n;
@@ -92,7 +114,7 @@ export async function totalRevenueCents(): Promise<number> {
 
 export async function recentOrders(limit = 5): Promise<OrderRow[]> {
   const result = await query<OrderRow>(
-    `SELECT o.*, c.name as customer_name, c.email as customer_email,
+    `SELECT o.*, c.name as customer_name, c.email as customer_email, c.customer_number as customer_number,
             (SELECT COALESCE(SUM(quantity), 0)::int FROM order_items WHERE order_id = o.id) as item_count
        FROM orders o
        JOIN customers c ON c.id = o.customer_id

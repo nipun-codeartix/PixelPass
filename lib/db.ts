@@ -73,12 +73,24 @@ CREATE TABLE IF NOT EXISTS products (
 
 CREATE TABLE IF NOT EXISTS customers (
   id SERIAL PRIMARY KEY,
+  customer_number TEXT UNIQUE,
   email TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   country TEXT,
   newsletter INTEGER NOT NULL DEFAULT 0,
   created_at BIGINT NOT NULL DEFAULT (extract(epoch from now()) * 1000)::bigint
 );
+
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS customer_number TEXT;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'customers_customer_number_key'
+  ) THEN
+    ALTER TABLE customers ADD CONSTRAINT customers_customer_number_key UNIQUE (customer_number);
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS orders (
   id SERIAL PRIMARY KEY,
@@ -87,8 +99,11 @@ CREATE TABLE IF NOT EXISTS orders (
   total_cents INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'paid',
   notes TEXT,
+  warranty_until BIGINT,
   created_at BIGINT NOT NULL DEFAULT (extract(epoch from now()) * 1000)::bigint
 );
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS warranty_until BIGINT;
 
 CREATE TABLE IF NOT EXISTS order_items (
   id SERIAL PRIMARY KEY,

@@ -14,14 +14,14 @@ export default async function HomePage() {
       <section className="relative overflow-hidden">
         <div className="container-wide grid gap-12 py-20 md:grid-cols-12 md:py-28">
           <div className="md:col-span-7">
-            <p className="eyebrow">A premium digital goods studio</p>
+            <p className="eyebrow">A premium digital pass</p>
             <h1 className="display-h1 mt-5">
               Beautifully crafted digital goods,{" "}
-              <span className="italic text-ink-muted">licensed for life.</span>
+              <span className="italic font-medium text-ink-muted">licensed for life.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-muted md:text-lg">
-              Olemark is a curated marketplace for templates, fonts, design systems and
-              presets — built for studios, founders, and anyone shipping work that
+            <p className="mt-6 max-w-xl text-base font-normal leading-relaxed text-ink-muted md:text-lg">
+              PixelPASS is a curated marketplace for templates, fonts, design systems
+              and presets — built for studios, founders, and anyone shipping work that
               deserves taste.
             </p>
             <div className="mt-10 flex flex-wrap items-center gap-3">

@@ -25,14 +25,19 @@ export function AdminSidebar({
 }) {
   const pathname = usePathname();
   return (
-    <aside className="hidden border-r border-ink/8 bg-white md:flex md:flex-col">
-      <div className="flex h-16 items-center gap-2 border-b border-ink/8 px-6">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink text-cream-50">
-          <span className="font-display text-base leading-none">O</span>
-        </div>
+    <aside className="hidden border-r border-white/40 bg-white/55 backdrop-blur-xl md:flex md:flex-col">
+      <div className="flex h-16 items-center gap-2.5 border-b border-white/40 px-6">
+        <span className="brand-mark">
+          <span className="font-display text-base font-extrabold leading-none">P</span>
+        </span>
         <div className="flex flex-col leading-tight">
-          <span className="font-display text-base">Olemark</span>
-          <span className="text-[11px] uppercase tracking-[0.18em] text-ink-subtle">Admin</span>
+          <span className="leading-none">
+            <span className="brand-text text-base">Pixel</span>
+            <span className="brand-text-suffix text-base">PASS</span>
+          </span>
+          <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
+            Admin
+          </span>
         </div>
       </div>
       <nav className="flex flex-1 flex-col gap-1 px-3 py-6">
@@ -43,7 +48,7 @@ export function AdminSidebar({
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${active ? "bg-ink text-cream-50" : "text-ink-muted hover:bg-cream-100 hover:text-ink"}`}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${active ? "bg-ink text-cream-50 shadow-card" : "text-ink-muted hover:bg-white/70 hover:text-ink"}`}
             >
               <Icon className="h-4 w-4" />
               {item.label}
@@ -51,11 +56,11 @@ export function AdminSidebar({
           );
         })}
       </nav>
-      <div className="border-t border-ink/8 px-5 py-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-cream-100 text-sm font-medium text-ink">
+      <div className="border-t border-white/40 px-5 py-5">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-sm font-semibold text-ink shadow-soft backdrop-blur">
           {adminName.charAt(0).toUpperCase()}
         </div>
-        <p className="mt-3 truncate text-sm font-medium">{adminName}</p>
+        <p className="mt-3 truncate text-sm font-semibold">{adminName}</p>
         <p className="truncate text-xs text-ink-subtle">{adminEmail}</p>
       </div>
     </aside>

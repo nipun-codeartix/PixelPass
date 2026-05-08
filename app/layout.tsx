@@ -4,22 +4,22 @@ import "./globals.css";
 
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-sans",
   display: "swap",
 });
 
 const fraunces = Fraunces({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-display",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Olemark — Premium digital goods, made for makers.",
+  title: "PixelPASS — Premium digital goods, licensed for life.",
   description:
-    "A premium marketplace for thoughtfully crafted digital products: templates, fonts, presets, ebooks and design systems.",
+    "PixelPASS is a curated marketplace for premium digital goods: templates, fonts, presets, ebooks, UI systems and creative tooling.",
 };
 
 export default function RootLayout({
@@ -29,7 +29,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
-      <body>{children}</body>
+      <body className="surface-aurora min-h-screen">{children}</body>
     </html>
   );
 }

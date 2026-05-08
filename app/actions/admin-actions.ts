@@ -19,6 +19,8 @@ import {
   updateProduct,
   type ProductInput,
 } from "@/lib/products";
+import { updateCustomer } from "@/lib/customers";
+import { setOrderWarranty } from "@/lib/orders";
 
 const LoginSchema = z.object({
   email: z.string().trim().email().max(180),
@@ -162,4 +164,87 @@ export async function deleteProductAction(formData: FormData): Promise<void> {
   await deleteProduct(id);
   revalidatePath("/admin/products");
   revalidatePath("/products");
+}
+
+const CustomerSchema = z.object({
+  email: z.string().trim().email().max(180),
+  name: z.string().trim().min(1).max(140),
+  country: z.string().trim().max(80).optional(),
+  newsletter: z.string().optional().nullable(),
+});
+
+export type CustomerFormState = {
+  errors?: Record<string, string>;
+  message?: string;
+  success?: boolean;
+};
+
+export async function updateCustomerAction(
+  id: number,
+  _prev: CustomerFormState,
+  formData: FormData
+): Promise<CustomerFormState> {
+  const parsed = CustomerSchema.safeParse({
+    email: formData.get("email"),
+    name: formData.get("name"),
+    country: formData.get("country") ?? "",
+    newsletter: formData.get("newsletter"),
+  });
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.join(".");
+      if (!errors[key]) errors[key] = issue.message;
+    }
+    return { errors };
+  }
+  try {
+    await updateCustomer(id, {
+      email: parsed.data.email,
+      name: parsed.data.name,
+      country: parsed.data.country ? parsed.data.country : null,
+      newsletter: parsed.data.newsletter === "on" || parsed.data.newsletter === "true",
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Could not update customer";
+    return { message: isUniqueViolation(msg) ? "Email is already used by another customer." : msg };
+  }
+  revalidatePath("/admin/customers");
+  revalidatePath(`/admin/customers/${id}`);
+  return { success: true, message: "Customer updated." };
+}
+
+function parseDateInputToTimestamp(value: string | null): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const match = /^\d{4}-\d{2}-\d{2}$/.exec(trimmed);
+  if (!match) return null;
+  const date = new Date(`${trimmed}T23:59:59.999Z`);
+  const ms = date.getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+export async function setOrderWarrantyAction(formData: FormData): Promise<void> {
+  const orderId = Number(formData.get("orderId"));
+  const customerId = Number(formData.get("customerId"));
+  if (!Number.isFinite(orderId) || orderId <= 0) return;
+  const raw = formData.get("warrantyUntil");
+  const warrantyUntil = parseDateInputToTimestamp(typeof raw === "string" ? raw : null);
+  await setOrderWarranty(orderId, warrantyUntil);
+  if (Number.isFinite(customerId) && customerId > 0) {
+    revalidatePath(`/admin/customers/${customerId}`);
+  }
+  revalidatePath("/admin/orders");
+}
+
+export async function clearOrderWarrantyAction(formData: FormData): Promise<void> {
+  const orderId = Number(formData.get("orderId"));
+  const customerId = Number(formData.get("customerId"));
+  if (!Number.isFinite(orderId) || orderId <= 0) return;
+  await setOrderWarranty(orderId, null);
+  if (Number.isFinite(customerId) && customerId > 0) {
+    revalidatePath(`/admin/customers/${customerId}`);
+  }
+  revalidatePath("/admin/orders");
 }

@@ -1,8 +1,15 @@
-# Olemark — Digital Goods Marketplace
+# PixelPASS — Digital Goods Marketplace
 
-A modern, premium **light-theme** digital products marketplace with a full storefront, customer data collection, and an admin dashboard. Built with Next.js 14, TypeScript, Tailwind CSS, and Postgres (via `@neondatabase/serverless`, ready for Neon + Vercel).
+A modern, premium **light-theme** digital products marketplace with a glassmorphic UI, customer data collection, and a full admin dashboard. Built with Next.js 14, TypeScript, Tailwind CSS, and Postgres (via `@neondatabase/serverless`, ready for Neon + Vercel).
 
 > Sells templates, fonts, presets, ebooks and design systems — but the schema is generic enough to drop in any digital category.
+
+## Branding
+
+- **Site name:** PixelPASS
+- **Default admin:** `admin@pixelpass.test` / `pixelpass123`
+- **Customer numbers:** auto-generated `PX-XXXXXX` per customer
+- **Order references:** `PXL-{ts36}-{rand}` per order
 
 ---
 
@@ -20,8 +27,11 @@ A modern, premium **light-theme** digital products marketplace with a full store
 - Cookie-based session auth (bcrypt-hashed passwords, 7-day sessions in Postgres)
 - **Dashboard** with revenue, orders, customers and product counts plus a recent-orders feed
 - **Products CRUD** — create / edit / delete, draft & published statuses, featured toggle
-- **Orders** — every checkout with customer + total + reference
-- **Customers** — table of everyone who's checked out, plus a one-click **CSV export** of the full audience including newsletter opt-ins
+- **Orders** — every checkout with customer + total + reference + warranty
+- **Customers** — table of everyone who's checked out (with their `PX-XXXXXX` customer number)
+  - Click any row to open a customer detail page with editable info + their full order history
+  - Set / clear a **warranty period** per order from the customer detail view
+  - One-click **CSV export** of the full audience including customer number + newsletter opt-ins
 
 ### Design system
 - Premium light palette (cream backgrounds, near-black ink, restrained green accent)
