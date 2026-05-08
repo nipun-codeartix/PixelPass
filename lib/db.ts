@@ -1,19 +1,53 @@
-import { Pool, neonConfig, types, type PoolClient } from "@neondatabase/serverless";
+import {
+  Pool as NeonPool,
+  neonConfig,
+  types as neonTypes,
+} from "@neondatabase/serverless";
+import { Pool as PgPool, types as pgTypes } from "pg";
 import ws from "ws";
 
 if (!neonConfig.webSocketConstructor) {
   neonConfig.webSocketConstructor = ws;
 }
 
-types.setTypeParser(20, (val) => Number(val));
-types.setTypeParser(1700, (val) => Number(val));
+neonTypes.setTypeParser(20, (val) => Number(val));
+neonTypes.setTypeParser(1700, (val) => Number(val));
+pgTypes.setTypeParser(20, (val) => Number(val));
+pgTypes.setTypeParser(1700, (val) => Number(val));
+
+export type DbClient = {
+  query<T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    params?: unknown[]
+  ): Promise<{ rows: T[] }>;
+  release(): void;
+};
+
+type DbPool = {
+  query<T extends Record<string, unknown> = Record<string, unknown>>(
+    text: string,
+    params?: unknown[]
+  ): Promise<{ rows: T[] }>;
+  connect(): Promise<DbClient>;
+};
 
 declare global {
   // eslint-disable-next-line no-var
-  var __pgPool: Pool | undefined;
+  var __pgPool: DbPool | undefined;
 }
 
-export function getPool(): Pool {
+function isNeonUrl(url: string): boolean {
+  return /(^|@|\.)neon\.(tech|build|fyi)|\.neondb\.io|\.neon\.com/i.test(url);
+}
+
+function shouldUseNeon(url: string): boolean {
+  const driver = process.env.DATABASE_DRIVER;
+  if (driver === "neon") return true;
+  if (driver === "pg") return false;
+  return isNeonUrl(url);
+}
+
+export function getPool(): DbPool {
   if (global.__pgPool) return global.__pgPool;
   const url = process.env.DATABASE_URL;
   if (!url) {
@@ -21,7 +55,9 @@ export function getPool(): Pool {
       "DATABASE_URL is not set. Add it to .env.local for local development or to your hosting provider's environment variables."
     );
   }
-  const pool = new Pool({ connectionString: url });
+  const pool: DbPool = shouldUseNeon(url)
+    ? (new NeonPool({ connectionString: url }) as unknown as DbPool)
+    : (new PgPool({ connectionString: url }) as unknown as DbPool);
   global.__pgPool = pool;
   return pool;
 }
@@ -35,7 +71,7 @@ export async function query<T extends Record<string, unknown> = Record<string, u
 }
 
 export async function withTransaction<T>(
-  fn: (client: PoolClient) => Promise<T>
+  fn: (client: DbClient) => Promise<T>
 ): Promise<T> {
   const client = await getPool().connect();
   try {
